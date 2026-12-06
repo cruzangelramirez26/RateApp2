@@ -2,6 +2,43 @@
 
 ---
 
+## 2026-12-06 (sesion: el mix con Alison se sortea y no repite la semana pasada)
+
+**Maquina: laptop del trabajo.** Angel: *"siento que cada semana veo las
+mismas canciones"*.
+
+**Medido antes de tocar nada** (el mix del 30 de nov contra la ventana de 30
+dias de hoy, en `rated.duckdns.org`):
+- El mix tomaba el top de cada quien **en orden, sin azar**. De 87 canciones
+  de Angel con 3+ escuchas solo entraban las primeras ~20, y 16 de esas 17
+  seguian arriba una semana despues.
+- **Se alimentaba solo:** el mix suena en la cuenta de Angel, asi que lo que
+  ya estaba en el le sumaba escuchas y se quedaba arriba.
+- Cargado a pocos artistas: Gracie Abrams 11, Olivia Rodrigo 9, Nsqk 8 de 50.
+
+Se le ofrecieron cuatro arreglos; eligio **sorteo pesado** y **no repetir la
+semana pasada** (no el tope por artista ni ignorar las escuchas del mix).
+
+- `sorteo()`: orden al azar pesado (llave u^(1/w)); Angel por escuchas, ella
+  por su lugar al reves. Estar en los Me Gusta del otro pesa x2
+  (`CRUCE_PESO`) y ya no garantiza entrar; el motivo de la UI no cambia.
+- Lo de la semana pasada (las 50, clasicos incluidos) va al final del sorteo:
+  solo se repite si no alcanza. Sale de nombre+artista de `items`, asi sirve
+  con el resumen viejo sin migrar nada. Los clasicos tambien lo evitan.
+
+**Verificado:** 53 comprobaciones de `armar_mix` sin red ni MySQL (25/25,
+sin "ambos", min 3 escuchas, lo del top de ella es suyo, evita las previas y
+solo las repite si faltan, lo pesado sale mas, el cruce pesa mas). Con su
+historial real: de sus 25, **18** repetian con el top fijo; **0** sorteando.
+
+**NO VERIFICADO:** un Rehacer real (escribe en la playlist; entra el lunes o
+con "Rehacer ahora"). El lado de ella se simulo con lo que se conoce de su top.
+
+**Sigue abierta** la fuga de canciones de ella como "tuyas" (en la prueba salio
+Housewife de Tate McRae): este cambio no la toca.
+
+---
+
 ## 2026-11-12 (sesion: el mix con Alison ya no tiene "los dos")
 
 **Maquina: laptop del trabajo.** Angel: *"quitale la seccion de los dos

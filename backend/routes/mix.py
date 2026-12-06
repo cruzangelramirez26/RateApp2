@@ -1,9 +1,9 @@
 """El mix entre dos personas (Mejoras.txt seccion 7).
 
 Angel + un invitado (su novia, para empezar). Estilo Blend, decidido por Angel
-el 2026-09-27, y SIN el paso de "los dos" desde el 2026-11-12:
-  1. lo que uno escucha y el otro tiene en Me Gusta;
-  2. y el resto, las favoritas de cada quien, una y una.
+el 2026-09-27, y SIN el paso de "los dos" desde el 2026-11-12: las favoritas
+de cada quien, una y una, SORTEADAS desde el 2026-12-06 (pesa mas lo mas
+escuchado y lo que el otro tiene en Me Gusta; lo de la semana pasada al final).
 50 canciones, ventana de un mes, y se rehace sola cada semana
 (.github/workflows/mix-semanal.yml).
 
@@ -70,6 +70,17 @@ CLASICOS_CADA = 5   # una clasica cada 5 posiciones, no amontonadas al final
 # cambiado mucho". Lo de 2018-2023 (Gera MX, C. Tangana...) ya no lo pone.
 CLASICOS_DIAS = 3 * 365
 
+# SORTEO EN VEZ DE TOP FIJO (Angel, 2026-12-06): "siento que cada semana veo
+# las mismas canciones". Medido: el mix tomaba el top de cada quien EN ORDEN,
+# y de 87 canciones de Angel con 3+ escuchas solo entraban las primeras ~20;
+# 16 de esas 17 seguian arriba una semana despues. Peor: el mix suena en la
+# cuenta de Angel, asi que lo que ya estaba en el le sumaba escuchas y se
+# quedaba arriba solo. Ahora cada lado se SORTEA, pesado por escuchas (Angel)
+# o por lugar en su top (ella), y lo que salio la semana pasada va al final:
+# solo se repite si no alcanza.
+# Estar en los Me Gusta del otro ya no garantiza entrar: multiplica el peso.
+CRUCE_PESO = 2
+
 
 def _pl_key(pid: str) -> str:
     return f"mix_pl:{pid}"
@@ -93,8 +104,22 @@ def _dedup(top: list) -> list:
     return salida
 
 
+def sorteo(lista: list, peso, rng: random.Random, previas: set = frozenset()) -> list:
+    """Ordena `lista` al azar, pesado por `peso(t)`: lo pesado tiende a quedar
+    adelante pero nada es seguro (Efraimidis-Spirakis: llave u^(1/w)). Lo que
+    esta en `previas` va al final, tambien sorteado entre si."""
+    def llave(t):
+        w = max(float(peso(t) or 0), 1e-6)
+        return rng.random() ** (1.0 / w)
+    nuevas = [t for t in lista if t.get("key") not in previas]
+    viejas = [t for t in lista if t.get("key") in previas]
+    return (sorted(nuevas, key=llave, reverse=True)
+            + sorted(viejas, key=llave, reverse=True))
+
+
 def armar_mix(a_top: list, b_top: list, a_likes: dict, b_likes: dict, n: int = TAMANO,
-              min_a: int = MIN_PLAYS_A) -> list:
+              min_a: int = MIN_PLAYS_A, previas: set = frozenset(),
+              rng: Optional[random.Random] = None) -> list:
     """Arma el mix de A (Angel) y B (el invitado).
 
     `a_top` / `b_top`: lo mas escuchado de cada quien, EN ORDEN, como dicts
@@ -110,12 +135,16 @@ def armar_mix(a_top: list, b_top: list, a_likes: dict, b_likes: dict, n: int = T
 
     Las de A traen `plays` (escuchas en la ventana) y piden `min_a`. Sin
     `plays` no se filtra (las de B no lo traen: Spotify solo da el orden).
+
+    Cada lado se SORTEA (ver CRUCE_PESO): A pesado por escuchas, B por su
+    lugar al reves; lo que el otro tiene en Me Gusta pesa CRUCE_PESO veces
+    mas. `previas` (claves del mix de la semana pasada) va al final.
     """
+    rng = rng or random.Random()
     a_top, b_top = _dedup(a_top), _dedup(b_top)
     rank_b = {t["key"]: i for i, t in enumerate(b_top)}
     plays = lambda t: t.get("plays", min_a)
     a_top = [t for t in a_top if plays(t) >= min_a and t["key"] not in rank_b]
-    rank_a = {t["key"]: i for i, t in enumerate(a_top)}
 
     salida, claves, ids = [], set(), set()
     cuenta = {"a": 0, "b": 0}
@@ -130,30 +159,28 @@ def armar_mix(a_top: list, b_top: list, a_likes: dict, b_likes: dict, n: int = T
         salida.append({"track_id": track_id, "name": t.get("name"), "artist": t.get("artist"),
                        "de": de, "motivo": motivo})
 
-    def alternar(lista_a, lista_b, motivo_a, motivo_b, id_a):
-        """Una y una, empezando por quien lleve menos en el mix: asi el
-        reparto sale parejo aunque el paso anterior haya cargado a un lado."""
-        ia = ib = 0
-        while len(salida) < n and (ia < len(lista_a) or ib < len(lista_b)):
-            toca_a = ib >= len(lista_b) or (ia < len(lista_a) and cuenta["a"] <= cuenta["b"])
-            if toca_a:
-                t = lista_a[ia]; ia += 1
-                meter(t, "a", motivo_a, id_a(t))
-            else:
-                t = lista_b[ib]; ib += 1
-                meter(t, "b", motivo_b, t["track_id"])
-
     # El id de A: el de su Me Gusta si la tiene (es el que Spotify tiene hoy),
     # si no el de su historial.
     id_a = lambda t: a_likes.get(t["key"]) or t["track_id"]
 
-    # 1) Lo que uno escucha y el otro tiene guardado.
-    cruce_a = [t for t in a_top if t["key"] not in rank_b and t["key"] in b_likes]
-    cruce_b = [t for t in b_top if t["key"] not in rank_a and t["key"] in a_likes]
-    alternar(cruce_a, cruce_b, "Tuya, y está en sus Me Gusta", "Suya, y está en tus Me Gusta", id_a)
+    n_b = len(b_top)
+    peso_a = lambda t: plays(t) * (CRUCE_PESO if t["key"] in b_likes else 1)
+    peso_b = lambda t: (n_b - rank_b[t["key"]]) * (CRUCE_PESO if t["key"] in a_likes else 1)
+    lista_a = sorteo(a_top, peso_a, rng, previas)
+    lista_b = sorteo(b_top, peso_b, rng, previas)
 
-    # 2) El resto de las favoritas de cada quien.
-    alternar(a_top, b_top, "De tus más escuchadas", "De sus más escuchadas", id_a)
+    # Una y una, con el motivo de cada cancion.
+    ia = ib = 0
+    while len(salida) < n and (ia < len(lista_a) or ib < len(lista_b)):
+        toca_a = ib >= len(lista_b) or (ia < len(lista_a) and cuenta["a"] <= cuenta["b"])
+        if toca_a:
+            t = lista_a[ia]; ia += 1
+            meter(t, "a", "Tuya, y está en sus Me Gusta" if t["key"] in b_likes
+                  else "De tus más escuchadas", id_a(t))
+        else:
+            t = lista_b[ib]; ib += 1
+            meter(t, "b", "Suya, y está en tus Me Gusta" if t["key"] in a_likes
+                  else "De sus más escuchadas", t["track_id"])
     return salida
 
 
@@ -279,16 +306,23 @@ def rehacer(pid: str, nombre: str) -> dict:
 
     a_top = _top_dueno()
     a_likes = _likes(sp)
-    items = armar_mix(a_top, b_top, a_likes, b_likes)
+
+    # Lo que salio la semana pasada (las 50, clasicos incluidos): se evita
+    # mientras alcance. Se saca de nombre+artista de cada item, asi sirve
+    # tambien con el resumen viejo, que no guardaba las claves.
+    try:
+        ult = json.loads(database.get_config(_ult_key(pid)) or "{}") or {}
+    except ValueError:
+        ult = {}
+    previas = set(ult.get("clasicos") or [])
+    previas |= {utils.listening_key(t.get("name") or "", t.get("artist") or "")
+                for t in ult.get("items") or []}
+    rng = random.Random()
+    items = armar_mix(a_top, b_top, a_likes, b_likes, previas=previas, rng=rng)
 
     # Los clasicos: 5 y 5, sin repetir lo que ya trae el mix ni (si se puede)
     # los de la semana pasada.
-    try:
-        previas = set((json.loads(database.get_config(_ult_key(pid)) or "{}") or {}).get("clasicos") or [])
-    except ValueError:
-        previas = set()
     en_mix = {utils.listening_key(t.get("name") or "", t.get("artist") or "") for t in items}
-    rng = random.Random()
     mias = elegir_clasicos(_clasicos_dueno(), CLASICOS_POR_LADO, en_mix, previas, rng)
     en_mix |= {t["key"] for t in mias}
     suyas = elegir_clasicos(b_clasicos, CLASICOS_POR_LADO, en_mix, previas, rng)
