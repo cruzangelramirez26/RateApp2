@@ -34,6 +34,8 @@ historial real: de sus 25, **18** repetian con el top fijo; **0** sorteando.
 **NO VERIFICADO:** un Rehacer real (escribe en la playlist; entra el lunes o
 con "Rehacer ahora"). El lado de ella se simulo con lo que se conoce de su top.
 
+Commit `89febe8`.
+
 **Sigue abierta** la fuga de canciones de ella como "tuyas" (en la prueba salio
 Housewife de Tate McRae): este cambio no la toca.
 
