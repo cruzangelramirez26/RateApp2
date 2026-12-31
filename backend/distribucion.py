@@ -77,7 +77,8 @@ def asegurar(sp, anio: int) -> list[str]:
         yo = sp.current_user()["id"]
         mias = [p for p in spotify.get_user_playlists(sp)
                 if p and (p.get("owner") or {}).get("id") == yo]
-        por_nombre = {p["name"].strip(): p["id"] for p in mias}
+        # Sin acentos ni signos: Angel creo "Galeria '27" y la app busca "Galería '27".
+        por_nombre = {utils.norm_text(p["name"]): p["id"] for p in mias}
         # Publica o privada: igual que la del anio anterior.
         publica = {p["id"]: bool(p.get("public")) for p in mias}
         previas = actuales(anio - 1)
@@ -85,7 +86,7 @@ def asegurar(sp, anio: int) -> list[str]:
         creadas = []
         for slot in faltan:
             nombre = nombre_playlist(slot, anio)
-            pid = por_nombre.get(nombre)
+            pid = por_nombre.get(utils.norm_text(nombre))
             if not pid:
                 pid = sp.user_playlist_create(
                     yo, nombre, public=publica.get(previas.get(slot), False))["id"]
