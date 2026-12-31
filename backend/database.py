@@ -101,6 +101,26 @@ def ensure_table():
                 "ALTER TABLE tracks "
                 "ADD COLUMN cuatrimestre_override VARCHAR(10) NULL DEFAULT NULL"
             )
+        # El ANIO del override. Sin el, un 'perla' de 2026 contaba como perla
+        # de 2027. Todos los anteriores a esta columna son de 2026 (el override
+        # existe desde mayo de 2026), y set_cuatrimestre_override siempre
+        # escribe los dos, asi que el UPDATE es idempotente.
+        cur.execute("""
+            SELECT COUNT(*) FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE()
+              AND TABLE_NAME = 'tracks'
+              AND COLUMN_NAME = 'cuatrimestre_override_anio'
+        """)
+        if cur.fetchone()[0] == 0:
+            cur.execute(
+                "ALTER TABLE tracks "
+                "ADD COLUMN cuatrimestre_override_anio SMALLINT NULL DEFAULT NULL"
+            )
+        cur.execute(
+            "UPDATE tracks SET cuatrimestre_override_anio = 2026 "
+            "WHERE cuatrimestre_override IS NOT NULL "
+            "AND cuatrimestre_override_anio IS NULL"
+        )
         conn.commit()
         cur.close()
 
@@ -419,12 +439,12 @@ def get_migration_candidates(from_cuatri: str, from_year: int) -> list[dict]:
                WHERE rating NOT IN ('D', '')
                  AND rating IS NOT NULL
                  AND (
-                       cuatrimestre_override = %s
+                       (cuatrimestre_override = %s AND cuatrimestre_override_anio = %s)
                     OR (cuatrimestre_override IS NULL
                         AND YEAR(added_at) = %s
                         AND MONTH(added_at) BETWEEN %s AND %s)
                  )""",
-            (from_cuatri, from_year, start_m, end_m),
+            (from_cuatri, from_year, from_year, start_m, end_m),
         )
         rows = cur.fetchall()
         cur.close()
@@ -455,25 +475,27 @@ def get_migrated_out(from_cuatri: str, from_year: int, to_cuatri: str) -> list[d
                WHERE rating NOT IN ('D', '')
                  AND rating IS NOT NULL
                  AND cuatrimestre_override = %s
+                 AND cuatrimestre_override_anio = %s
                  AND YEAR(added_at) = %s
                  AND MONTH(added_at) BETWEEN %s AND %s""",
-            (to_cuatri, from_year, start_m, end_m),
+            (to_cuatri, from_year, from_year, start_m, end_m),
         )
         rows = cur.fetchall()
         cur.close()
         return rows
 
 
-def set_cuatrimestre_override(track_ids: list[str], to_cuatri: str):
-    """Mark tracks as migrated to to_cuatri without touching added_at or rating."""
+def set_cuatrimestre_override(track_ids: list[str], to_cuatri: str, anio: int):
+    """Mark tracks as migrated to to_cuatri of `anio` without touching added_at or rating."""
     if not track_ids:
         return
     with get_conn() as conn:
         cur = conn.cursor()
         ph = ",".join(["%s"] * len(track_ids))
         cur.execute(
-            f"UPDATE tracks SET cuatrimestre_override = %s WHERE track_id IN ({ph})",
-            [to_cuatri] + track_ids,
+            "UPDATE tracks SET cuatrimestre_override = %s, "
+            f"cuatrimestre_override_anio = %s WHERE track_id IN ({ph})",
+            [to_cuatri, anio] + track_ids,
         )
         conn.commit()
         cur.close()

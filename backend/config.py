@@ -22,12 +22,20 @@ PORT = int(os.getenv("PORT", 8000))
 # Playlist IDs
 CALIFICAR_PLAYLIST_ID = os.getenv("CALIFICAR_PLAYLIST_ID", "1kGf7O4l7tWfhWBEMuwyNx")
 
-DISTRIBUTION_PLAYLISTS = {
-    "perla":         os.getenv("PL_PERLA", "41CXGh7OcFkplIo6BF44OJ"),
-    "miel":          os.getenv("PL_MIEL", "5pFFpx2dYnfUdOKW4WBN3y"),
-    "latte":         os.getenv("PL_LATTE", "3DltKEaaDVOchGxfIQlPu9"),
+# NO usar estos dos directo: las rutas piden distribucion.actuales(), que
+# resuelve el anio. De 2027 en adelante los ids viven en MySQL (los crea la app).
+PLAYLISTS_POR_ANIO = {
+    2026: {
+        "perla": os.getenv("PL_PERLA", "41CXGh7OcFkplIo6BF44OJ"),
+        "miel":  os.getenv("PL_MIEL", "5pFFpx2dYnfUdOKW4WBN3y"),
+        "latte": os.getenv("PL_LATTE", "3DltKEaaDVOchGxfIQlPu9"),
+        "anual": os.getenv("PL_ANUAL", "4BrxCvMSNdQSOEQbRXh7WN"),
+    },
+}
+
+# Las que no cambian de anio.
+PLAYLISTS_FIJAS = {
     "mis_me_gusta":  os.getenv("PL_MMG", "43nvb8fJ7DKuo64AxBF5Cp"),
-    "anual":         os.getenv("PL_ANUAL", "4BrxCvMSNdQSOEQbRXh7WN"),
     "marea_archivo": os.getenv("PL_MAREA_ARCHIVO", "2VvxQF4XrjpkDo4QmNRjTQ"),
 }
 
@@ -44,8 +52,9 @@ DISTRIBUTION_PLAYLISTS = {
 # la columna `cuatrimestre_override` de MySQL, en filas reales. Nunca se
 # muestran. El nombre que ve el usuario cambia cada anio y solo se toca aqui.
 #
-# Anio nuevo = una entrada nueva. Un anio sin bautizar cae al identificador
-# capitalizado en vez de romperse.
+# Anio nuevo = NADA que hacer: de 2026 en adelante el nombre sale solo
+# ("2027 PT.-1", ver utils.cuatri_info). Una entrada aqui solo hace falta para
+# ponerle otro nombre, y ojo: con ese nombre se crea la playlist en Spotify.
 #
 # La portada se deriva del nombre: /portadas/<anio>/<Nombre>.jpg. Si el archivo
 # no coincide con el nombre, se pone "img" explicito.
@@ -80,6 +89,9 @@ CUATRI_NOMBRES = {
         "latte": {"nombre": "2026 PT.-3", "color": "#d04e54", "img": None},
     },
 }
+
+# Color de un cuatrimestre sin entrada propia (los de 2026).
+CUATRI_COLORES = {"perla": "#5ba8d4", "miel": "#f5c542", "latte": "#d04e54"}
 
 # Orden "novedades arriba" (ver Mejoras.txt seccion 6)
 #

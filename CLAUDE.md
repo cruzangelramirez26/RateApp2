@@ -17,6 +17,7 @@ Rediseño móvil en curso: [`REDISENO_MOVIL.md`](REDISENO_MOVIL.md) — decision
 
 ## Deploy
 
+- **Desde el 2026-11-25 la app vive en una VM e2-micro** (`https://rated.duckdns.org`, Docker + Caddy, `deploy/vm/`) y se despliega con GitHub Actions (`deploy-vm.yml`) en cada push a `main`. Los cron corren dentro de la VM (`deploy/vm/cron-rated`, en UTC). Lo que sigue sobre Cloud Run / Cloud Scheduler es de antes de esa mudanza.
 - La app vive en **Google Cloud Run** (`rateapp`, región `us-east4`, proyecto `rateapp-506404`) conectado a **GitHub** (`cruzangelramirez26/RateApp2`, rama `main`) vía Developer Connect + Cloud Build
 - URL: `https://rateapp-1043427819721.us-east4.run.app`
 - **El backend SIEMPRE corre en la nube, nunca en local. No preguntar dónde corre.**
@@ -35,7 +36,7 @@ Rediseño móvil en curso: [`REDISENO_MOVIL.md`](REDISENO_MOVIL.md) — decision
 
 Seis tablas:
 
-**`tracks`** — track_id, name, artist, album, added_at, rating, manual_order, cuatrimestre_override
+**`tracks`** — track_id, name, artist, album, added_at, rating, manual_order, cuatrimestre_override, cuatrimestre_override_anio
 - `added_at`: fecha de primera calificación. **Nunca se pisa al re-calificar** (upsert solo la escribe en INSERT, no en UPDATE).
 - `cuatrimestre_override`: NULL por defecto. Se pone cuando una canción se migra a otro cuatrimestre o cuando una canción histórica sube a TOP_SET y se agrega al cuatrimestre actual.
 
@@ -84,6 +85,14 @@ TOP_SET = {B+, A, A+}   → van a MMG playlist, Galería Anual, y Me Gusta nativ
 RATING_ORDER = {D:0, C:1, C+:2, B:3, B+:4, A:5, A+:6}
 Cuatrimestres: perla (ene-abr), miel (may-ago), latte (sep-dic)
 ```
+
+## Playlists por año (`backend/distribucion.py`)
+
+- Los ids se piden **siempre** con `distribucion.actuales()` (leer) o `distribucion.para_escribir(sp)` (escribir, crea las que falten). 2026 esta fijo en `config.PLAYLISTS_POR_ANIO`; de 2027 en adelante viven en `config` (MySQL), clave `playlists:<anio>`.
+- **Si a un año le falta una playlist el id es `None` y no se escribe. Nunca se cae a la del año anterior.**
+- Se crean solas: cron diario en diciembre y enero (`POST /playlists/preparar`), y de respaldo al calificar. Nombres `2027 PT.-1/2/3` y `Galería '27`; si ya hay una tuya con ese nombre, la adopta.
+- `cuatrimestre_override` va siempre con **`cuatrimestre_override_anio`**: un `perla` de 2026 no es `perla` de 2027.
+- El año cambia a las 00:00 **UTC** (la tarde del 31 en Mexico).
 
 ## Spotify — Scopes y funciones clave
 
@@ -203,7 +212,7 @@ la cancion al cuatrimestre actual. Por eso `/backfill` tiene su propio panel de
 
 Son dos cosas distintas:
 - **Me Gusta nativo** = corazón de Spotify (`current_user_saved_tracks`). Se maneja con `save_tracks`/`unsave_tracks`. Se sincroniza automáticamente con TOP_SET al calificar.
-- **Playlist MMG** (`mis_me_gusta` en `DISTRIBUTION_PLAYLISTS`) = playlist propia llamada "Mis Me Gusta". Se maneja igual que Galería Anual (entra con TOP_SET, sale al bajar).
+- **Playlist MMG** (`mis_me_gusta` en `config.PLAYLISTS_FIJAS`) = playlist propia llamada "Mis Me Gusta". Se maneja igual que Galería Anual (entra con TOP_SET, sale al bajar).
 
 ## Galería Anual
 

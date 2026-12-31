@@ -50,7 +50,11 @@ export function cuatriActual() {
 }
 
 export function cuatriInfo(cuatri, year = anioActual()) {
-  const info = MAPA?.[String(year)]?.[cuatri] ?? MAPA?.[year]?.[cuatri];
+  let info = MAPA?.[String(year)]?.[cuatri] ?? MAPA?.[year]?.[cuatri];
+  // De 2026 en adelante el nombre sale solo (mismo esquema que el backend).
+  if (!info && year >= 2026 && SLOTS.includes(cuatri)) {
+    info = { nombre: `${year} PT.-${SLOTS.indexOf(cuatri) + 1}`, img: null };
+  }
   const nombre = info?.nombre
     ?? (cuatri ? cuatri.charAt(0).toUpperCase() + cuatri.slice(1) : '');
   const base = {

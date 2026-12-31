@@ -12,6 +12,10 @@ CUATRIMESTRE_PREV = {
 }
 
 
+# En el orden del calendario.
+SLOTS = ("perla", "miel", "latte")
+
+
 def get_cuatrimestre(dt: datetime) -> str:
     """Return cuatrimestre name based on month."""
     m = dt.month
@@ -27,13 +31,17 @@ def cuatri_info(cuatri: str, year: int | None = None) -> dict:
     """
     Nombre y color con que se muestra un cuatrimestre en un anio dado.
 
-    Unico lugar del backend que traduce identificador -> nombre. Un anio sin
-    bautizar en config.CUATRI_NOMBRES cae al identificador capitalizado, que es
-    feo pero no rompe nada.
+    Unico lugar del backend que traduce identificador -> nombre. De 2026 en
+    adelante, un anio sin entrada en config.CUATRI_NOMBRES se llama
+    "<anio> PT.-<n>", el esquema que Angel usa en Spotify.
     """
     if year is None:
         year = now_utc().year
     info = (config.CUATRI_NOMBRES.get(year) or {}).get(cuatri)
+    if info is None and year >= 2026 and cuatri in SLOTS:
+        # Sin arte local: la portada sale de Spotify.
+        info = {"nombre": f"{year} PT.-{SLOTS.index(cuatri) + 1}",
+                "color": config.CUATRI_COLORES[cuatri], "img": None}
     nombre = (info or {}).get("nombre") or (cuatri or "").capitalize()
     # OJO CON EL `in`, no es un `or`: un `img: None` explicito significa "este
     # cuatrimestre NO tiene respaldo local", y con `or` se caeria al path

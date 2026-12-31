@@ -8,6 +8,7 @@ import pandas as pd
 import database
 import spotify
 import config
+import distribucion
 import utils
 from models import (
     RateRequest, TrackOut, StatsOut, AplusApplyRequest, MigrateRequest,
@@ -1399,6 +1400,12 @@ def _belongs_to_current_cuatri(track_data: dict, cuatri: str) -> bool:
         return False
 
 
+def _override_vigente(track_data: dict, cuatri: str) -> bool:
+    """True si el override apunta a `cuatri` de ESTE anio (el de 2026 no cuenta en 2027)."""
+    return (track_data.get("cuatrimestre_override") == cuatri
+            and track_data.get("cuatrimestre_override_anio") == utils.now_utc().year)
+
+
 @router.post("/rate")
 def rate_track(req: RateRequest, soft: bool = False):
     """Rate a track. soft=True saves to DB only without touching Spotify playlists."""
@@ -1411,9 +1418,6 @@ def rate_track(req: RateRequest, soft: bool = False):
 
     now_str = utils.now_utc_str()
     current_cuatri = utils.get_cuatrimestre(utils.now_utc())
-    cuatri_id = config.DISTRIBUTION_PLAYLISTS.get(current_cuatri)
-    mmg_id = config.DISTRIBUTION_PLAYLISTS["mis_me_gusta"]
-    anual_id = config.DISTRIBUTION_PLAYLISTS["anual"]
 
     # Preserve original added_at on re-rate (upsert only sets it on INSERT).
     # req.added_at lo manda el backfill con la fecha de la PRIMERA ESCUCHA real,
@@ -1440,6 +1444,11 @@ def rate_track(req: RateRequest, soft: bool = False):
 
     if soft:
         return {"ok": True, "rating": new_rating}
+
+    pl = distribucion.para_escribir(sp)
+    cuatri_id = pl[current_cuatri]
+    mmg_id = pl["mis_me_gusta"]
+    anual_id = pl["anual"]
 
     # Estado con el que quedo la cancion DESPUES del upsert. No basta con mirar
     # old_track: desde que el backfill puede insertar con fecha historica, una
@@ -1474,14 +1483,16 @@ def rate_track(req: RateRequest, soft: bool = False):
         # If track is historical, set override so rebuild lo incluye en el cuatri actual.
         # Sin el override, `POST /playlists/rebuild/anual` — que filtra por anio
         # actual — sacaria de la Galeria la cancion que se acaba de agregar.
-        override = efectivo.get("cuatrimestre_override")
-        if not _belongs_to_current_cuatri(efectivo, current_cuatri) and override != current_cuatri:
+        if not _belongs_to_current_cuatri(efectivo, current_cuatri) \
+                and not _override_vigente(efectivo, current_cuatri):
             try:
-                database.set_cuatrimestre_override([tid], current_cuatri)
+                database.set_cuatrimestre_override([tid], current_cuatri, utils.now_utc().year)
             except Exception:
                 pass
         # Add to MMG + Anual
         for pl_id in [mmg_id, anual_id]:
+            if not pl_id:
+                continue
             try:
                 existing = set(spotify.get_playlist_track_ids(sp, pl_id))
                 if tid not in existing:
@@ -1498,6 +1509,8 @@ def rate_track(req: RateRequest, soft: bool = False):
         # B, C+, C — sale de MMG + Anual + unlike solo si venía de TOP_SET
         if old_rating in config.TOP_SET:
             for pl_id in [mmg_id, anual_id]:
+                if not pl_id:
+                    continue
                 try:
                     spotify.remove_from_playlist(sp, pl_id, [tid])
                 except Exception:
@@ -1514,7 +1527,7 @@ def rate_track(req: RateRequest, soft: bool = False):
             # backfill NO: para B/C+ el cuatrimestre historico es intocable.
             is_current_track = (
                 _belongs_to_current_cuatri(efectivo, current_cuatri)
-                or efectivo.get("cuatrimestre_override") == current_cuatri
+                or _override_vigente(efectivo, current_cuatri)
             )
             if is_current_track and cuatri_id:
                 try:
@@ -1540,6 +1553,11 @@ def rate_track(req: RateRequest, soft: bool = False):
     return {"ok": True, "rating": new_rating}
 
 
+def _entero(v) -> Optional[int]:
+    """int o None. Una columna INT con NULLs llega de pandas como float con NaN."""
+    return None if v is None or pd.isna(v) else int(v)
+
+
 @router.get("/liked-all")
 def get_liked_all(limit: int = Query(500, ge=1, le=1000), offset: int = Query(0, ge=0)):
     """Return liked songs enriched with DB ratings, cuatrimestre, and added_at."""
@@ -1559,6 +1577,7 @@ def get_liked_all(limit: int = Query(500, ge=1, le=1000), offset: int = Query(0,
             db_map[tid] = {
                 "rating": str(r.get("rating", "")).strip().upper() or None,
                 "cuatrimestre_override": r.get("cuatrimestre_override") or None,
+                "cuatrimestre_override_anio": _entero(r.get("cuatrimestre_override_anio")),
                 "db_added_at": db_added_at,
             }
 
@@ -1567,6 +1586,7 @@ def get_liked_all(limit: int = Query(500, ge=1, le=1000), offset: int = Query(0,
         db_data = db_map.get(t["id"], {})
         t["rating"] = db_data.get("rating")
         t["cuatrimestre_override"] = db_data.get("cuatrimestre_override")
+        t["cuatrimestre_override_anio"] = db_data.get("cuatrimestre_override_anio")
         t["db_added_at"] = db_data.get("db_added_at")
 
     return liked
@@ -1622,7 +1642,7 @@ def _novedad_dias(playlist_id: str) -> Optional[int]:
     Las playlists de cuatrimestres pasados caen a None solas, que es justo la
     regla de que las historicas son intocables.
     """
-    pl = config.DISTRIBUTION_PLAYLISTS
+    pl = distribucion.actuales()
     if playlist_id and playlist_id == pl.get("anual"):
         return config.NOVEDAD_DIAS_ANUAL
     cuatri_actual = utils.get_cuatrimestre(utils.now_utc())
@@ -1675,6 +1695,8 @@ def _order_playlist(sp, playlist_id: str, min_rating_order: Optional[int] = None
     B, C+ y C nunca entran al bloque 1, aunque sean recientisimas: subirlas
     arriba de una A+ seria peor que el problema que esto arregla.
     """
+    if not playlist_id:
+        return
     current_ids = spotify.get_playlist_track_ids(sp, playlist_id)
     if not current_ids:
         return
@@ -1810,8 +1832,9 @@ def aplus_apply(req: AplusApplyRequest):
         return {"applied": 0, "message": "No hay A+ nuevos para aplicar."}
 
     cuatri = utils.get_cuatrimestre(utils.now_utc())
-    cuatri_id = config.DISTRIBUTION_PLAYLISTS.get(cuatri)
-    anual_id = config.DISTRIBUTION_PLAYLISTS["anual"]
+    pl = distribucion.para_escribir(sp)
+    cuatri_id = pl[cuatri]
+    anual_id = pl["anual"]
     now_str = utils.now_utc_str()
 
     applied = 0
@@ -1823,10 +1846,11 @@ def aplus_apply(req: AplusApplyRequest):
                 spotify.add_to_playlist(sp, cuatri_id, [c["id"]])
             except Exception:
                 pass
-        try:
-            spotify.add_to_playlist(sp, anual_id, [c["id"]])
-        except Exception:
-            pass
+        if anual_id:
+            try:
+                spotify.add_to_playlist(sp, anual_id, [c["id"]])
+            except Exception:
+                pass
 
         applied += 1
 
@@ -1872,7 +1896,7 @@ def get_migrate_candidates():
     # Orden = posicion en la playlist origen. Las que no estan en ella (las C,
     # que rate_track saca del cuatrimestre) van al final en vez de mezclarse
     # arriba por rating.
-    from_playlist_id = config.DISTRIBUTION_PLAYLISTS.get(prev_cuatri)
+    from_playlist_id = distribucion.actuales()[prev_cuatri]
     orden_playlist = False
     if from_playlist_id:
         try:
@@ -1947,13 +1971,12 @@ def migrate_tracks(req: MigrateRequest):
         return {"migrated": 0, "message": "No se seleccionaron canciones."}
 
     to_cuatri = req.to_cuatrimestre
-    cuatri_id = config.DISTRIBUTION_PLAYLISTS.get(to_cuatri)
+    sp = spotify.get_client()
+    cuatri_id = distribucion.para_escribir(sp).get(to_cuatri) if to_cuatri in utils.SLOTS else None
     if not cuatri_id:
         raise HTTPException(400, f"No hay playlist configurada para '{to_cuatri}'.")
 
-    sp = spotify.get_client()
-
-    database.set_cuatrimestre_override(req.track_ids, to_cuatri)
+    database.set_cuatrimestre_override(req.track_ids, to_cuatri, utils.now_utc().year)
 
     existing = set(spotify.get_playlist_track_ids(sp, cuatri_id))
     to_add = [tid for tid in req.track_ids if tid not in existing]

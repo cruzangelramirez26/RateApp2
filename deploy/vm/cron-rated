@@ -13,3 +13,7 @@ POST='import urllib.request,sys; print(urllib.request.urlopen(urllib.request.Req
 
 # Mix semanal: lunes 14:23 UTC = 8:23 am Mexico centro.
 23 14 * * 1 root cd /opt/rated && docker compose exec -T app python -c "$POST" /mix/rehacer >> /var/log/rated-cron.log 2>&1
+
+# Playlists del anio que viene (PT.-1/2/3 y Galeria): a diario en diciembre y
+# enero. Si ya existen no hace nada.
+40 12 * 12,1 * root cd /opt/rated && docker compose exec -T app python -c "$POST" /playlists/preparar >> /var/log/rated-cron.log 2>&1

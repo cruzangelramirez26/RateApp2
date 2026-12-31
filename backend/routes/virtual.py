@@ -9,6 +9,7 @@ from pydantic import BaseModel
 import database
 import spotify
 import config
+import distribucion
 import utils
 
 router = APIRouter(prefix="/virtual", tags=["virtual"])
@@ -129,13 +130,13 @@ def virtual_start():
     """Freeze boundaries for the current cuatrimestre playlist."""
     sp = spotify.get_client()
     cuatri = utils.get_cuatrimestre(utils.now_utc())
-    pl_id = config.DISTRIBUTION_PLAYLISTS.get(cuatri)
+    pl_id = distribucion.actuales()[cuatri]
     if not pl_id:
         raise HTTPException(400, f"No playlist for cuatri {cuatri}")
 
     curr_ids = utils.dedupe_preserve_order(spotify.get_playlist_track_ids(sp, pl_id))
     if not curr_ids:
-        raise HTTPException(400, f"{cuatri.upper()} playlist is empty")
+        raise HTTPException(400, f"{utils.nombre_cuatri(cuatri)} todavía no tiene canciones")
 
     counts = _counts_by_rating(curr_ids)
     snap = spotify.get_snapshot_id(sp, pl_id)
@@ -172,7 +173,7 @@ def virtual_simulate():
 
     sp = spotify.get_client()
     cuatri = utils.get_cuatrimestre(utils.now_utc())
-    pl_id = config.DISTRIBUTION_PLAYLISTS.get(cuatri)
+    pl_id = distribucion.actuales()[cuatri]
 
     if st.get("playlist_id") != pl_id:
         raise HTTPException(400, "Active session doesn't match current cuatrimestre")
@@ -285,12 +286,13 @@ def virtual_apply(reorder: bool = False):
 
         database.upsert_track(tid, name, artist, album, utils.now_utc_str(), new_r)
 
+    pls = distribucion.para_escribir(sp)
     for k, ids in to_remove.items():
-        if ids:
-            spotify.remove_from_playlist(sp, config.DISTRIBUTION_PLAYLISTS[k], list(ids))
+        if ids and pls[k]:
+            spotify.remove_from_playlist(sp, pls[k], list(ids))
     for k, ids in to_add.items():
-        if ids:
-            spotify.add_to_playlist(sp, config.DISTRIBUTION_PLAYLISTS[k], list(ids))
+        if ids and pls[k]:
+            spotify.add_to_playlist(sp, pls[k], list(ids))
 
     base_now = pd.Timestamp(utils.now_utc())
     df2 = database.load_all()
@@ -321,7 +323,7 @@ def virtual_apply(reorder: bool = False):
         _order_playlist(sp, pl_id, min_rating_order=1)
 
     cuatri = utils.get_cuatrimestre(utils.now_utc())
-    pl_id = config.DISTRIBUTION_PLAYLISTS.get(cuatri)
+    pl_id = distribucion.actuales()[cuatri]
     new_curr = utils.dedupe_preserve_order(spotify.get_playlist_track_ids(sp, pl_id))
     new_state = {
         "editing": True,
@@ -351,7 +353,7 @@ def virtual_playlist():
     """Return current cuatrimestre playlist in order with ratings + images."""
     sp = spotify.get_client()
     cuatri = utils.get_cuatrimestre(utils.now_utc())
-    pl_id = config.DISTRIBUTION_PLAYLISTS.get(cuatri)
+    pl_id = distribucion.actuales()[cuatri]
     if not pl_id:
         raise HTTPException(400, f"No playlist for cuatri {cuatri}")
 
@@ -410,7 +412,7 @@ def virtual_reorder(items: list[ReorderItem]):
 
     sp = spotify.get_client()
     cuatri = utils.get_cuatrimestre(utils.now_utc())
-    pl_id = config.DISTRIBUTION_PLAYLISTS.get(cuatri)
+    pl_id = distribucion.actuales()[cuatri]
     if not pl_id:
         raise HTTPException(400, f"No playlist for cuatri {cuatri}")
 
@@ -475,24 +477,25 @@ def virtual_reorder(items: list[ReorderItem]):
             pass
 
     # Playlist batch ops
+    pls = distribucion.para_escribir(sp)
     if to_remove_mmg:
         try:
-            spotify.remove_from_playlist(sp, config.DISTRIBUTION_PLAYLISTS["mis_me_gusta"], list(to_remove_mmg))
+            spotify.remove_from_playlist(sp, pls["mis_me_gusta"], list(to_remove_mmg))
         except Exception:
             pass
     if to_add_mmg:
         try:
-            spotify.add_to_playlist(sp, config.DISTRIBUTION_PLAYLISTS["mis_me_gusta"], list(to_add_mmg))
+            spotify.add_to_playlist(sp, pls["mis_me_gusta"], list(to_add_mmg))
         except Exception:
             pass
-    if to_remove_anual:
+    if to_remove_anual and pls["anual"]:
         try:
-            spotify.remove_from_playlist(sp, config.DISTRIBUTION_PLAYLISTS["anual"], list(to_remove_anual))
+            spotify.remove_from_playlist(sp, pls["anual"], list(to_remove_anual))
         except Exception:
             pass
-    if to_add_anual:
+    if to_add_anual and pls["anual"]:
         try:
-            spotify.add_to_playlist(sp, config.DISTRIBUTION_PLAYLISTS["anual"], list(to_add_anual))
+            spotify.add_to_playlist(sp, pls["anual"], list(to_add_anual))
         except Exception:
             pass
 

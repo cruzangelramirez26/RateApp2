@@ -234,7 +234,7 @@ Por eso `get_client()` pasa por `validate_token`, que compara los scopes guardad
 Dos cosas distintas que es fácil confundir:
 
 - **Me Gusta nativo** = el ♥ real de Spotify. Se maneja con `save_tracks` / `unsave_tracks` / `are_tracks_saved`.
-- **Playlist MMG** = una playlist propia llamada "Mis Me Gusta", entrada de `DISTRIBUTION_PLAYLISTS`. Se maneja como cualquier otra playlist.
+- **Playlist MMG** = una playlist propia llamada "Mis Me Gusta", entrada de `config.PLAYLISTS_FIJAS`. Se maneja como cualquier otra playlist.
 
 Ambas se sincronizan con TOP_SET, pero por caminos de API completamente diferentes.
 

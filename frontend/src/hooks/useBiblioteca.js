@@ -44,7 +44,7 @@ export function getCuatriLabel(track) {
   if (!cuatri) return null;
   let year;
   if (track.cuatrimestre_override) {
-    year = new Date().getFullYear();
+    year = track.cuatrimestre_override_anio ?? new Date().getFullYear();
   } else {
     const dt = track.db_added_at ? new Date(track.db_added_at) : null;
     year = dt && !isNaN(dt.getTime()) ? dt.getFullYear() : new Date().getFullYear();
