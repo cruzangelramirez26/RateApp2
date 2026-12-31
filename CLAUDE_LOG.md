@@ -25,8 +25,6 @@ escrito en "2026 PT.-1" y en "Galería '26". Angel: *"deja todo listo para el
 y el SQL en SQLite (las 4 de 2026 quedan intactas; con Spotify caido se guarda
 la nota y no se toca nada). `npm run build` OK.
 
-**NO VERIFICADO:** contra el Spotify y el MySQL reales.
-
 **A+/A de latte 2026 (6b): 45/14 = 3.2** (perla 7.0, miel 4.4). Cae en el
 rango "3-4: evaluar el paso 2".
 
@@ -37,6 +35,15 @@ rango "3-4: evaluar el paso 2".
 - [ ] "Galería '26" tiene 110 canciones y la base ~378 TOP_SET de 2026.
 
 Commit `7d936e4`.
+
+**DESPLEGADO, mismo dia (23:17 UTC, antes del cambio de anio).** Angel creo a
+mano las cuatro de 2027. Los nombres no eran identicos (`Galeria` sin acento,
+`2027  PT.-1` con dos espacios) y se habrian duplicado: ahora se comparan con
+`norm_text` (`31b2e46`). En produccion, `POST /playlists/preparar?anio=2027`
+adopto las cuatro con `creadas: []`; la columna nueva responde (`2026` en lo
+migrado), `/health` y `/tracks/stats` bien.
+
+**NO VERIFICADO:** una calificacion real ya en 2027.
 
 ---
 
