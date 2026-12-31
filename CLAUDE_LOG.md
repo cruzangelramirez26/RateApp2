@@ -2,6 +2,44 @@
 
 ---
 
+## 2026-12-31 (sesion: listo para 2027)
+
+**Maquina: sesion en la nube.** Al revisar el proyecto salio que los ids de las
+playlists no tenian anio: desde las 00:00 UTC del 1 de enero, calificar habria
+escrito en "2026 PT.-1" y en "Galería '26". Angel: *"deja todo listo para el
+2027"*.
+
+- `backend/distribucion.py`: ids por anio. Crea `2027 PT.-1/2/3` y
+  `Galería '27` (misma visibilidad que las de 2026), los guarda en MySQL y
+  **nunca cae al anio anterior**. Cron diario en diciembre y enero, y respaldo
+  al calificar. 2028 sale solo.
+- **`cuatrimestre_override_anio`** (columna nueva; lo existente = 2026). Sin el
+  anio, un `perla` o `miel` de 2026 contaba como de 2027 al calificar, migrar y
+  reconstruir.
+- Reconstruir un cuatrimestre que no empieza se rechaza (antes metia el del
+  anio pasado). Reconstruir la Galeria conserva las historicas que subieron a
+  TOP_SET este anio.
+- `CLAUDE.md`: la app vive en la VM, no en Cloud Run.
+
+**Verificado:** 26 comprobaciones con el reloj simulado, un Spotify de mentiras
+y el SQL en SQLite (las 4 de 2026 quedan intactas; con Spotify caido se guarda
+la nota y no se toca nada). `npm run build` OK.
+
+**NO VERIFICADO:** contra el Spotify y el MySQL reales.
+
+**A+/A de latte 2026 (6b): 45/14 = 3.2** (perla 7.0, miel 4.4). Cae en el
+rango "3-4: evaluar el paso 2".
+
+**PENDIENTES:**
+
+- [ ] Portadas de las playlists de 2027 (Angel, en Spotify).
+- [ ] Decidir si en enero se puede migrar de 2026 PT.-3 a 2027 PT.-1 (hoy no).
+- [ ] "Galería '26" tiene 110 canciones y la base ~378 TOP_SET de 2026.
+
+Commit `7d936e4`.
+
+---
+
 ## 2026-12-06 (sesion: el mix con Alison se sortea y no repite la semana pasada)
 
 **Maquina: laptop del trabajo.** Angel: *"siento que cada semana veo las
