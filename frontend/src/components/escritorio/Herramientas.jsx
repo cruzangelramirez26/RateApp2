@@ -4,7 +4,7 @@ import { ArrowRight, Check, GripVertical, X } from 'lucide-react';
 import { api } from '../../utils/api';
 import { preloadCache } from '../../utils/preloadCache';
 import { portadaMedia } from '../../utils/portadas';
-import { anioActual, cuatriActual, cuatriInfo, SLOTS } from '../../utils/cuatrimestres';
+import { anioActual, cuatriActual, cuatriInfo, cuatriPrevio, SLOTS } from '../../utils/cuatrimestres';
 import { useHerramientas, REORDER_RATINGS } from '../../hooks/useHerramientas';
 import { usePortadaDeFondo } from './FondoPortada';
 import Nota from './Nota';
@@ -28,7 +28,6 @@ import { useMix } from '../../hooks/useMix';
  *    ahora; su versión nueva va en otra sesión.
  */
 
-const PREV = { perla: null, miel: 'perla', latte: 'miel' };
 const MORPH_MS = 560;
 const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 
@@ -328,7 +327,7 @@ function Migracion({ h, escaneado }) {
       : <div className="esc-her-leyendo">Leyendo las candidatas…</div>;
   }
   if (!d.candidates.length) {
-    return <div className="esc-her-vacio">No hay canciones en {cuatriInfo(d.from_cuatri).nombre} para migrar.</div>;
+    return <div className="esc-her-vacio">No hay canciones en {cuatriInfo(d.from_cuatri, d.from_year).nombre} para migrar.</div>;
   }
   const destinoNombre = cuatriInfo(d.to_cuatri).nombre;
   return (
@@ -391,7 +390,7 @@ export default function HerramientasEscritorio() {
   const mix = useMix();
   const anio = anioActual();
   const actual = cuatriActual();
-  const prev = actual ? PREV[actual] : null;
+  const prev = actual ? cuatriPrevio(actual, anio) : null;
   const nombreActual = actual ? cuatriInfo(actual, anio).nombre : '';
 
   const [liked, setLiked] = useState([]);
@@ -515,15 +514,15 @@ export default function HerramientasEscritorio() {
     migrar: {
       arte: prev ? (
         <div className="esc-her-migra">
-          <Portada src={cuatriInfo(prev, anio).img} className="esc-her-migra-de" />
+          <Portada src={prev.img} className="esc-her-migra-de" />
           <ArrowRight size={22} />
           <Portada src={cuatriInfo(actual, anio).img} className="esc-her-migra-a" />
         </div>
       ) : null,
       titulo: 'Migración',
       texto: prev
-        ? `Pasa canciones de ${cuatriInfo(prev, anio).nombre} a ${nombreActual} sin tocar su fecha ni su nota.`
-        : 'Es el primer cuatrimestre del año: no hay uno anterior del cual migrar.',
+        ? `Pasa canciones de ${prev.nombre} a ${nombreActual} sin tocar su fecha ni su nota.`
+        : 'Pasa canciones del cuatrimestre anterior al actual.',
       boton: 'Ver candidatas',
       sinBoton: !prev,
       cuerpo: <Migracion h={h} escaneado={escaneado.migrar} />,

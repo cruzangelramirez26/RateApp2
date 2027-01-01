@@ -92,6 +92,7 @@ Cuatrimestres: perla (ene-abr), miel (may-ago), latte (sep-dic)
 - **Si a un año le falta una playlist el id es `None` y no se escribe. Nunca se cae a la del año anterior.**
 - Se crean solas: cron diario en diciembre y enero (`POST /playlists/preparar`), y de respaldo al calificar. Nombres `2027 PT.-1/2/3` y `Galería '27`; si ya hay una tuya con ese nombre, la adopta.
 - `cuatrimestre_override` va siempre con **`cuatrimestre_override_anio`**: un `perla` de 2026 no es `perla` de 2027.
+- En enero se migra de PT.-3 del año pasado a PT.-1 (`utils.cuatri_previo`). Es aditivo: la de origen no se toca. Las migradas **no** entran a la Galería nueva al reconstruirla; las históricas que subieron a TOP_SET y ya están en ella, sí.
 - El año cambia a las 00:00 **UTC** (la tarde del 31 en Mexico).
 
 ## Spotify — Scopes y funciones clave

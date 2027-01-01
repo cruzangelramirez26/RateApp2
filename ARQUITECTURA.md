@@ -135,7 +135,7 @@ TOP_SET      = {"B+", "A", "A+"}   # el umbral que dispara la distribución
 
 Los nombres cambian por año (2025 fueron Savia / Lirio / Marea) — viven en `config.CUATRI_NOMBRES` y viajan al frontend en `/playlists/distribution` (`utils/cuatrimestres.js`). El backend siempre habla de perla/miel/latte.
 
-`CUATRIMESTRE_PREV` en `utils.py` define el ciclo para la migración: `miel ← perla`, `latte ← miel`, y `perla` no tiene anterior.
+`cuatri_previo()` en `utils.py` define el ciclo para la migración: `miel ← perla`, `latte ← miel`, y `perla ← latte` **del año anterior**.
 
 ### 5.3 Playlists fijas
 

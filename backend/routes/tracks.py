@@ -1876,15 +1876,12 @@ def get_migrate_candidates():
     `_novedad_dias` le devuelve None por ser historica. Leer las posiciones da
     exactamente lo que el usuario ve, sin ventanas ni fechas de por medio.
     """
-    current_cuatri = utils.get_cuatrimestre(utils.now_utc())
-    prev_cuatri = utils.CUATRIMESTRE_PREV.get(current_cuatri)
-
-    if prev_cuatri is None:
-        return {"candidates": [], "from_cuatri": None, "to_cuatri": current_cuatri}
-
-    from_year = utils.now_utc().year
+    ahora = utils.now_utc()
+    current_cuatri = utils.get_cuatrimestre(ahora)
+    # En enero el anterior es el PT.-3 del anio PASADO.
+    prev_cuatri, from_year = utils.cuatri_previo(current_cuatri, ahora.year)
     candidates = database.get_migration_candidates(prev_cuatri, from_year)
-    migrated = database.get_migrated_out(prev_cuatri, from_year, current_cuatri)
+    migrated = database.get_migrated_out(prev_cuatri, from_year, current_cuatri, ahora.year)
 
     for c in candidates:
         c["migrated"] = False
@@ -1896,7 +1893,7 @@ def get_migrate_candidates():
     # Orden = posicion en la playlist origen. Las que no estan en ella (las C,
     # que rate_track saca del cuatrimestre) van al final en vez de mezclarse
     # arriba por rating.
-    from_playlist_id = distribucion.actuales()[prev_cuatri]
+    from_playlist_id = distribucion.actuales(from_year)[prev_cuatri]
     orden_playlist = False
     if from_playlist_id:
         try:
@@ -1939,6 +1936,7 @@ def get_migrate_candidates():
     return {
         "candidates": rows,
         "from_cuatri": prev_cuatri,
+        "from_year": from_year,
         "to_cuatri": current_cuatri,
         "migrables": len(candidates),
         "ya_migradas": len(migrated),

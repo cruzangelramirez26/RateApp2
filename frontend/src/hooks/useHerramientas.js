@@ -267,9 +267,9 @@ export function useHerramientas() {
     const migrables = data.migrables ?? data.candidates.length;
     const ya = data.ya_migradas ?? 0;
     if (data.candidates.length === 0) {
-      return `No hay canciones en ${nombreCuatri(data.from_cuatri)} para migrar.`;
+      return `No hay canciones en ${nombreCuatri(data.from_cuatri, data.from_year)} para migrar.`;
     }
-    return `${migrables} por migrar de ${nombreCuatri(data.from_cuatri)}` +
+    return `${migrables} por migrar de ${nombreCuatri(data.from_cuatri, data.from_year)}` +
       (ya > 0 ? ` · ${ya} ya en ${nombreCuatri(data.to_cuatri)}.` : '.');
   });
 

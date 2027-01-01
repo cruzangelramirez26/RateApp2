@@ -451,7 +451,7 @@ def get_migration_candidates(from_cuatri: str, from_year: int) -> list[dict]:
         return rows
 
 
-def get_migrated_out(from_cuatri: str, from_year: int, to_cuatri: str) -> list[dict]:
+def get_migrated_out(from_cuatri: str, from_year: int, to_cuatri: str, to_year: int) -> list[dict]:
     """
     Canciones que estuvieron en from_cuatri y HOY ya estan en to_cuatri.
     Se muestran marcadas y bloqueadas, para que la pantalla de migracion
@@ -478,7 +478,7 @@ def get_migrated_out(from_cuatri: str, from_year: int, to_cuatri: str) -> list[d
                  AND cuatrimestre_override_anio = %s
                  AND YEAR(added_at) = %s
                  AND MONTH(added_at) BETWEEN %s AND %s""",
-            (to_cuatri, from_year, from_year, start_m, end_m),
+            (to_cuatri, to_year, from_year, start_m, end_m),
         )
         rows = cur.fetchall()
         cur.close()

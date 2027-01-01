@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../../utils/api';
 import { preloadCache } from '../../utils/preloadCache';
 import { portadaMedia } from '../../utils/portadas';
-import { anioActual, cuatriActual, cuatriInfo, SLOTS } from '../../utils/cuatrimestres';
+import { anioActual, cuatriActual, cuatriInfo, cuatriPrevio, SLOTS } from '../../utils/cuatrimestres';
 import { useHerramientas, REORDER_RATINGS } from '../../hooks/useHerramientas';
 import { usePortadaDeFondo } from '../escritorio/FondoPortada';
 import Hoja from './Hoja';
@@ -29,7 +29,6 @@ import {
  *  - Sin "Apariencia": el móvil también es solo oscuro.
  */
 
-const PREV = { perla: null, miel: 'perla', latte: 'miel' };
 const MORPH_MS = 520;
 const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 const corto = (nombre, anio) => nombre.replace(`${anio} `, '');
@@ -289,7 +288,7 @@ function Migracion({ h, escaneado }) {
       ? <p className="mv-vacio">No hay migración disponible para este cuatrimestre.</p>
       : <p className="mv-vacio">Leyendo las candidatas…</p>;
   }
-  if (!d.candidates.length) return <p className="mv-vacio">No hay canciones en {cuatriInfo(d.from_cuatri).nombre} para migrar.</p>;
+  if (!d.candidates.length) return <p className="mv-vacio">No hay canciones en {cuatriInfo(d.from_cuatri, d.from_year).nombre} para migrar.</p>;
   const destinoNombre = cuatriInfo(d.to_cuatri).nombre;
   return (
     <>
@@ -370,7 +369,7 @@ export default function HerramientasMovil() {
   const mix = useMix();
   const anio = anioActual();
   const actual = cuatriActual();
-  const prev = actual ? PREV[actual] : null;
+  const prev = actual ? cuatriPrevio(actual, anio) : null;
   const nombreActual = actual ? cuatriInfo(actual, anio).nombre : '';
 
   const [liked, setLiked] = useState([]);
@@ -437,7 +436,7 @@ export default function HerramientasMovil() {
     },
     migrar: {
       ico: <IcoMigrar />, titulo: 'Migración', sinAbrir: !prev,
-      texto: prev ? `De ${corto(cuatriInfo(prev, anio).nombre, anio)} a ${corto(nombreActual, anio)}` : 'No hay cuatrimestre anterior',
+      texto: prev ? `De ${corto(prev.nombre, anio)} a ${corto(nombreActual, anio)}` : 'No hay cuatrimestre anterior',
       cuerpo: <Migracion h={h} escaneado={escaneado.migrar} />,
       pie: h.migData?.candidates?.length > 0 && (
         <button type="button" className="mv-boton pri" disabled={!!h.actionLoading || !h.migSelectedIds.size}

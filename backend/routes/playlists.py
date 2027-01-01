@@ -71,6 +71,14 @@ def get_distribution_playlists():
                 if c in slots_actuales:
                     slots_actuales[c]["img"] = cover["img"]
                     slots_actuales[c]["img_grande"] = cover["img_grande"]
+            # En enero la tarjeta de Migracion pinta tambien el PT.-3 del anio pasado.
+            prev, prev_anio = utils.cuatri_previo(utils.get_cuatrimestre(ahora), ahora.year)
+            if prev_anio != ahora.year:
+                slots = cuatris.setdefault(str(prev_anio), {
+                    c: utils.cuatri_info(c, prev_anio) for c in utils.SLOTS})
+                covers = spotify.get_playlist_covers(
+                    sp, {prev: distribucion.actuales(prev_anio)[prev]})
+                slots[prev].update(covers.get(prev, {}))
         except Exception:
             pass
 
@@ -135,15 +143,18 @@ def rebuild_anual():
     import utils as _utils
     current_year = _utils.now_utc().year
 
+    # Una historica que este anio SUBIO a TOP_SET ya esta en la Galeria (la mete
+    # rate_track) y se conserva. Una solo MIGRADA del PT.-3 pasado lleva el mismo
+    # override pero no esta: esa es de la Galeria de su anio, no de esta.
+    en_galeria = set(spotify.get_playlist_track_ids(sp, anual_id))
+
     top_set_min = config.RATING_ORDER["B+"]
     df_top = df[
         df["rating_order"].notna() &
         (df["rating_order"] >= top_set_min) &
-        # O el anio de la nota, o una historica que este anio subio a TOP_SET:
-        # rate_track la mete a la Galeria y le pone override; sin esto,
-        # reconstruir la sacaria.
         ((df["added_at_dt"].dt.year == current_year)
-         | (df["cuatrimestre_override_anio"] == current_year))
+         | ((df["cuatrimestre_override_anio"] == current_year)
+            & df["track_id"].isin(en_galeria)))
     ].copy()
     # Mismo criterio que _order_playlist, no una copia: si aqui se ordenara por
     # rating puro, apretar "Reconstruir Galeria" desharia el bloque de novedades.

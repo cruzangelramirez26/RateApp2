@@ -81,3 +81,9 @@ export function nombreCuatri(cuatri, year = anioActual()) {
 
 /** Los tres del anio, en el orden del calendario. */
 export const SLOTS = ['perla', 'miel', 'latte'];
+
+/** El anterior y SU anio: antes de PT.-1 va el PT.-3 del anio pasado. */
+export function cuatriPrevio(cuatri, year = anioActual()) {
+  const i = SLOTS.indexOf(cuatri);
+  return i > 0 ? cuatriInfo(SLOTS[i - 1], year) : cuatriInfo(SLOTS[2], year - 1);
+}

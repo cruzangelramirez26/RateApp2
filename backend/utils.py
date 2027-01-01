@@ -4,14 +4,6 @@ import pandas as pd
 
 import config
 
-# Previous cuatrimestre in the cycle. Latte has no defined next for now.
-CUATRIMESTRE_PREV = {
-    "perla": None,
-    "miel": "perla",
-    "latte": "miel",
-}
-
-
 # En el orden del calendario.
 SLOTS = ("perla", "miel", "latte")
 
@@ -25,6 +17,12 @@ def get_cuatrimestre(dt: datetime) -> str:
         return "miel"
     else:
         return "latte"
+
+
+def cuatri_previo(cuatri: str, year: int) -> tuple[str, int]:
+    """El cuatrimestre anterior y SU anio: antes de PT.-1 va el PT.-3 del anio pasado."""
+    i = SLOTS.index(cuatri)
+    return (SLOTS[i - 1], year) if i else (SLOTS[-1], year - 1)
 
 
 def cuatri_info(cuatri: str, year: int | None = None) -> dict:
