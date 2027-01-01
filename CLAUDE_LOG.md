@@ -2,6 +2,29 @@
 
 ---
 
+## 2027-01-01 (sesion: migrar de 2026 PT.-3 a 2027 PT.-1)
+
+**Maquina: sesion en la nube.** Angel: *"si, permite migrar de 2026 PT.-3 a
+2027 PT.-1"*. Antes `perla` no tenia cuatrimestre anterior.
+
+- `utils.cuatri_previo(cuatri, anio)` (y `cuatriPrevio` en el frontend):
+  antes de PT.-1 va el PT.-3 del anio pasado. Reemplaza a `CUATRIMESTRE_PREV`.
+  Sirve igual para 2028.
+- Sigue siendo aditiva: 2026 PT.-3, la fecha y la nota no se tocan.
+- **Reconstruir la Galeria** metia todo lo que tuviera override de este anio, o
+  sea tambien lo migrado. Ahora una cancion de otro anio solo se conserva si ya
+  estaba en la Galeria (las historicas que subieron a TOP_SET).
+- `/playlists/distribution` trae en enero-abril la portada del PT.-3 pasado.
+
+**Verificado:** 35 comprobaciones (reloj simulado, Spotify de mentiras, SQL en
+SQLite) y `npm run build`.
+
+**NO VERIFICADO:** una migracion real (la hace Angel) ni la pantalla a ojo.
+
+Commit `90826a0`.
+
+---
+
 ## 2026-12-31 (sesion: listo para 2027)
 
 **Maquina: sesion en la nube.** Al revisar el proyecto salio que los ids de las
@@ -31,7 +54,7 @@ rango "3-4: evaluar el paso 2".
 **PENDIENTES:**
 
 - [ ] Portadas de las playlists de 2027 (Angel, en Spotify).
-- [ ] Decidir si en enero se puede migrar de 2026 PT.-3 a 2027 PT.-1 (hoy no).
+- [x] Migrar de 2026 PT.-3 a 2027 PT.-1 (2027-01-01).
 - [ ] "Galería '26" tiene 110 canciones y la base ~378 TOP_SET de 2026.
 
 Commit `7d936e4`.
