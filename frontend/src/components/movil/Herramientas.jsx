@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../../utils/api';
 import { preloadCache } from '../../utils/preloadCache';
 import { portadaMedia } from '../../utils/portadas';
-import { anioActual, cuatriActual, cuatriInfo, cuatriPrevio, SLOTS } from '../../utils/cuatrimestres';
+import { anioActual, cuatriActual, cuatriInfo, cuatriPrevio, setCuatriMap, SLOTS } from '../../utils/cuatrimestres';
 import { useHerramientas, REORDER_RATINGS } from '../../hooks/useHerramientas';
 import { usePortadaDeFondo } from '../escritorio/FondoPortada';
 import Hoja from './Hoja';
@@ -367,6 +367,18 @@ export default function HerramientasMovil() {
   const navigate = useNavigate();
   const h = useHerramientas();
   const mix = useMix();
+  // El cuatrimestre actual llega con 'distribution'. Sin volver a pintar cuando
+  // llega, abrir la app aquí dejaba Migración apagada para siempre.
+  const [, setDist] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    preloadCache.load('distribution', api.getDistribution)
+      .then((d) => d ?? api.getDistribution())   // null: la precarga falló
+      .then((d) => { setCuatriMap(d); if (vivo) setDist(d); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, []);
+
   const anio = anioActual();
   const actual = cuatriActual();
   const prev = actual ? cuatriPrevio(actual, anio) : null;
