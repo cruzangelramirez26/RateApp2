@@ -2,6 +2,25 @@
 
 ---
 
+## 2027-01-02 (sesion: Migracion salia apagada en el celular)
+
+**Maquina: sesion en la nube.** Angel: *"estoy en mi celular y no veo
+disponible el boton de migracion"*. Reproducido en produccion emulando su
+pantalla: la tarjeta decia "No hay cuatrimestre anterior".
+
+**Causa:** el cuatrimestre actual llega con `/playlists/distribution`, y
+Herramientas movil no se volvia a pintar al llegar. Si la app abria ahi, se
+quedaba apagada. El escritorio ya lo hacia bien. Ahora el movil espera ese dato
+y lo repinta, y lo pide otra vez si la precarga fallo.
+
+**Verificado** en navegador a 384x832 con el build nuevo y datos reales (solo
+GET, escrituras bloqueadas): abre, 194 canciones, "Mover 1 a PT.-1"; tambien
+con la primera peticion en 500. **NO VERIFICADO:** una migracion real.
+
+Commit `29b8887`.
+
+---
+
 ## 2027-01-01 (sesion: migrar de 2026 PT.-3 a 2027 PT.-1)
 
 **Maquina: sesion en la nube.** Angel: *"si, permite migrar de 2026 PT.-3 a
